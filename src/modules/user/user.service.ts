@@ -7,6 +7,7 @@ import { SignInDto, SignUpDto } from '../dto/user.dto.js';
 import { SecurityService } from '../../security/security.services.js';
 import { RedisService } from '../../common/services/redis.service.js';
 import { TokenService } from '../../common/services/token.services.js';
+import { s3Service } from '../../common/services/s3.service.js';
 
 @Injectable()
 export class userService {
@@ -15,6 +16,7 @@ export class userService {
     private readonly securityService: SecurityService,
     private readonly redisService: RedisService,
     private readonly tokenService: TokenService,
+    private readonly S3Service: s3Service
   ) {}
   async signUp(body: SignUpDto) {
     const { fName, lName, email, age, phone, password } = body;
