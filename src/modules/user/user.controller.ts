@@ -15,7 +15,7 @@ import type { Request } from 'express';
 import type { UserDocument } from '../../DB/models/user_model.js';
 import { userService } from './user.service.js';
 import { SignInDto, SignUpDto } from '../dto/user.dto.js';
-import { AuthenticationGuard } from '../../common/guards/authentication.guards.js';
+import { Auth } from '../../common/decorator/auth.decorator.js';
 import { User } from '../../common/decorator/user.decorator.js';
 import { LoggingInterceptor } from '../../common/interceptor/logging.interceptor.js';
 import { FileFieldsInterceptor, FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
@@ -28,7 +28,7 @@ export class userController {
   constructor(private readonly userService: userService) {}
 
   @Get('user')
-  @UseGuards(AuthenticationGuard)
+  @Auth()
   // @UseInterceptors(LoggingInterceptor)
   getUser(@User() user: UserDocument) {
     return { user };

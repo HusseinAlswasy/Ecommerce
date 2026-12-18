@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { HttpException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService, JwtSignOptions, JwtVerifyOptions } from '@nestjs/jwt';
 import { userRepository } from '../../DB/repositories/user.repository.js';
 
@@ -23,7 +23,12 @@ export class TokenService {
     token: string;
     options: JwtVerifyOptions;
   }):Promise<any> {
-    return await this.jwtService.verifyAsync(token, options);
+    try {
+      return await this.jwtService.verifyAsync(token, options);
+    } catch (error) {
+      // wrong signature, malformed or expired token -> 401 instead of 500
+      throw new UnauthorizedException('Invalid or expired token');
+    }
   }
 
   decode_and_fetchUser = async (authorization: string,options:any) => {

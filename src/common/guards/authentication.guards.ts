@@ -1,18 +1,15 @@
 
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
-import { Observable } from 'rxjs';
 import { TokenService } from '../services/token.services.js';
-import { Reflector } from '@nestjs/core';
 
+// Checks the token and puts the logged-in user on req.user.
+// Role checks live in AuthorizationGuard.
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
-  constructor(private readonly tokenService:TokenService,private reflector:Reflector) {}
+  constructor(private readonly tokenService:TokenService) {}
   async canActivate(
     context: ExecutionContext,
   ):  Promise<boolean> {
-
-    const data = this.reflector.get("roles",context.getHandler());
-    // console.log({data});
     let req:any
     let authorization: string = '';
     if(context.getType() === 'http'){
@@ -26,7 +23,6 @@ export class AuthenticationGuard implements CanActivate {
     const {user,decode}= await this.tokenService.decode_and_fetchUser(authorization,{secret:process.env.SECRET_KEY});
     req.user = user;
     req.decode = decode;
-    console.log({user,decode});
     return true;
   }
 }
