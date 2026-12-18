@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { userModule } from './modules/user/user.module.js';
+import { brandModule } from './modules/brands/brand.module.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { ConfigModule } from '@nestjs/config';
@@ -29,6 +30,7 @@ import { createClient } from 'redis';
       },
     }),
     userModule,
+    brandModule,
   ],
   controllers: [AppController],
   providers: [

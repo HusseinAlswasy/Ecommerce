@@ -41,10 +41,11 @@ export class s3Service {
     file: Express.Multer.File;
     store_type?: storeEnum;
   }) {
+    const Key = `Social_Media_App/${path}/${randomUUID()}__${file.originalname}`;
     const command = new PutObjectCommand({
       Bucket: process.env.AWS_BUCKET_NAME,
       ACL,
-      Key: `Social_Media_App/${path}/${randomUUID()}__${file.originalname}`,
+      Key,
       Body:
         store_type == storeEnum.memory
           ? file.buffer
@@ -57,7 +58,7 @@ export class s3Service {
       throw new InternalServerErrorException("Failed to upload file");
     }
 
-    return command.input.Key;
+    return Key;
   }
 
   //============================== Upload Large File ==============================
