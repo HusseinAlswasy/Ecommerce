@@ -53,7 +53,7 @@ export class userService {
       payload: { id: userExists._id, email: userExists.email },
       options: { secret: process.env.SECRET_KEY, expiresIn: '1h' },
     });
-    return access_Token;
+    return {access_Token};
   }
 
   async getUser(id: string) {

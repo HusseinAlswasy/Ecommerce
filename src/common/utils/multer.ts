@@ -1,6 +1,7 @@
 import multer from "multer";
 import { tmpdir } from "node:os";
 import { multerEnum, storeEnum } from "../enum/multer.enum.js";
+import { BadRequestException } from "@nestjs/common";
 
 const multerCloud = ({
   store_type = storeEnum.memory,
@@ -29,7 +30,7 @@ const multerCloud = ({
     if (customTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files are allowed!"));
+      cb(new BadRequestException("Only image files are allowed!"));
     }
   }
   return {storage, fileFilter};
