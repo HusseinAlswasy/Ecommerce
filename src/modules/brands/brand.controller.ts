@@ -20,6 +20,7 @@ import { brandService } from './brand.service.js';
 import { CreateBrandDto, UpdateBrandDto } from '../dto/brand.dto.js';
 import { Auth } from '../../common/decorator/auth.decorator.js';
 import { RoleEnum } from '../../common/enum/user.enum.js';
+import { Types } from 'mongoose';
 
 @Controller('brands')
 export class brandController {
@@ -28,13 +29,24 @@ export class brandController {
   @Post()
   @Auth({ roles: [RoleEnum.ADMIN] })
   @UseInterceptors(FileInterceptor('logo', multerCloud({})))
-  
   createBrand(
     @Body() body: CreateBrandDto,
     @UploadedFile() file: Express.Multer.File,
     @User() user: UserDocument,
   ) {
     return this.brandService.createBrand(body, file, user);
+  }
+
+  @Patch(':id')
+  @Auth({ roles: [RoleEnum.ADMIN] })
+  @UseInterceptors(FileInterceptor('logo', multerCloud({})))
+  updateBrand(
+    @Param('id') id: string,
+    @Body() body: UpdateBrandDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @User() user: UserDocument,
+  ) {
+    return this.brandService.updateBrand(id, body, file, user);
   }
 
   // createBrand(
@@ -56,18 +68,6 @@ export class brandController {
   // @Get(':id')
   // getBrand(@Param('id') id: string) {
   //   return this.brandService.getBrand(id);
-  // }
-
-  // @Patch(':id')
-  // @UseGuards(AuthenticationGuard)
-  // @UseInterceptors(FileInterceptor('logo', multerCloud({})))
-  // updateBrand(
-  //   @Param('id') id: string,
-  //   @Body() body: UpdateBrandDto,
-  //   @UploadedFile() file: Express.Multer.File | undefined,
-  //   @User() user: UserDocument,
-  // ) {
-  //   return this.brandService.updateBrand(id, body, file, user);
   // }
 
   // @Delete(':id')

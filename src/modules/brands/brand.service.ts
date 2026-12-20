@@ -39,6 +39,40 @@ export class brandService {
     }
   }
 
+    //=============================== Update ===============================
+  async updateBrand(
+    id: string,
+    body: UpdateBrandDto,
+    file: Express.Multer.File | undefined,
+    user: UserDocument,
+  ) {
+    const brand = await this.findBrandOrFail(id);
+const { name, slogan } = body ?? {};
+    if (!name && !slogan && !file) {
+      throw new BadRequestException('Send at least one: name, slogan or logo');
+    }
+
+    if (name && name !== brand.name) {
+      const nameTaken = await this.brandRepo.findOne({ filter: { name } });
+      if (nameTaken) throw new ConflictException('Brand name already exists');
+      brand.name = name;
+      // the slug default only runs on create, so update it by hand
+      brand.slug = slugify(name, { replacement: '-', trim: true, lower: true });
+    }
+    if (slogan) brand.slogan = slogan;
+
+    const oldLogo = brand.logo;
+    if (file) {
+      brand.logo = await this.S3Service.uploadFile({ path: 'brands', file });
+    }
+
+    brand.updatedBy = user._id;
+    await brand.save();
+
+    if (file) await this.S3Service.deleteFile(oldLogo);
+    return brand;
+  }
+
   // //=============================== Get All ===============================
   // async getBrands(page?: number, limit?: number) {
   //   return await this.brandRepo.paginate({
@@ -54,36 +88,7 @@ export class brandService {
   //   return await this.findBrandOrFail(id);
   // }
 
-  // //=============================== Update ===============================
-  // async updateBrand(
-  //   id: string,
-  //   body: UpdateBrandDto,
-  //   file: Express.Multer.File | undefined,
-  //   user: UserDocument,
-  // ) {
-  //   const brand = await this.findBrandOrFail(id);
-  //   const { name, slogan } = body;
 
-  //   if (name && name !== brand.name) {
-  //     const nameTaken = await this.brandRepo.findOne({ filter: { name } });
-  //     if (nameTaken) throw new ConflictException('Brand name already exists');
-  //     brand.name = name;
-  //     // the slug default only runs on create, so update it by hand
-  //     brand.slug = slugify(name, { replacement: '-', trim: true, lower: true });
-  //   }
-  //   if (slogan) brand.slogan = slogan;
-
-  //   const oldLogo = brand.logo;
-  //   if (file) {
-  //     brand.logo = await this.S3Service.uploadFile({ path: 'brands', file });
-  //   }
-
-  //   brand.updatedBy = user._id;
-  //   await brand.save();
-
-  //   if (file) await this.S3Service.deleteFile(oldLogo);
-  //   return brand;
-  // }
 
   // //=============================== Delete (soft) ===============================
   // async deleteBrand(id: string, user: UserDocument) {
@@ -94,14 +99,14 @@ export class brandService {
   //   return { message: 'Brand deleted successfully' };
   // }
 
-  // //=============================== Helpers ===============================
-  // private async findBrandOrFail(id: string) {
-  //   if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid brand id');
+  //=============================== Helpers ===============================
+  private async findBrandOrFail(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid brand id');
 
-  //   const brand = await this.brandRepo.findOne({
-  //     filter: { _id: id, deletedAt: { $exists: false } },
-  //   });
-  //   if (!brand) throw new NotFoundException('Brand not found');
-  //   return brand;
-  // }
+    const brand = await this.brandRepo.findOne({
+      filter: { _id: id, deletedAt: { $exists: false } },
+    });
+    if (!brand) throw new NotFoundException('Brand not found');
+    return brand;
+  }
 }
