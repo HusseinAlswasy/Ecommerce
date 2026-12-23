@@ -8,6 +8,7 @@ import { Connection } from 'mongoose';
 import { ConfigModule } from '@nestjs/config';
 import { SecurityService } from './security/security.services.js';
 import { createClient } from 'redis';
+import { CategoryModule } from './modules/category/category.module.js';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { createClient } from 'redis';
     }),
     userModule,
     brandModule,
+    CategoryModule,
   ],
   controllers: [AppController],
   providers: [
