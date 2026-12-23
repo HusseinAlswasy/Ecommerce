@@ -2,7 +2,10 @@ import {
   registerDecorator,
   ValidationArguments,
   ValidationOptions,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
 } from 'class-validator';
+import { Types } from 'mongoose';
 
 // Class decorator: the body must contain at least one of the given fields.
 // Useful for update DTOs where every field is optional, so {} would pass otherwise.
@@ -33,4 +36,16 @@ export function AtLeastOne(
       },
     });
   };
+}
+@ValidatorConstraint({ name: 'validateIds', async: false })
+export class validateIds implements ValidatorConstraintInterface {
+  validate(value: string[], args: ValidationArguments) {
+    return (
+      Array.isArray(value) && value.every((id) => Types.ObjectId.isValid(id))
+    );
+  }
+
+  defaultMessage(args: ValidationArguments) {
+    return 'brands must be an array of valid ids';
+  }
 }
