@@ -10,6 +10,7 @@ import { brandRepository } from '../../DB/repositories/brand.repository.js';
 import { UserDocument } from '../../DB/models/user_model.js';
 import { s3Service } from '../../common/services/s3.service.js';
 import { CreateBrandDto, UpdateBrandDto } from '../dto/brand.dto.js';
+import { PaginationDto } from '../dto/pagination.dto.js';
 
 @Injectable()
 export class brandService {
@@ -25,7 +26,9 @@ export class brandService {
     if (!file) throw new BadRequestException('Brand logo is required');
 
     const { name, slogan } = body;
-    const brandExists = await this.brandRepo.findOne({ filter: { name } });
+    const brandExists = await this.brandRepo.findOne({
+      filter: { name, deletedAt: { $exists: false } },
+    });
     if (brandExists) throw new ConflictException('Brand already exists');
 
     const logo = await this.S3Service.uploadFile({ path: 'brands', file });
@@ -53,7 +56,9 @@ const { name, slogan } = body ?? {};
     }
 
     if (name && name !== brand.name) {
-      const nameTaken = await this.brandRepo.findOne({ filter: { name } });
+      const nameTaken = await this.brandRepo.findOne({
+        filter: { name, deletedAt: { $exists: false } },
+      });
       if (nameTaken) throw new ConflictException('Brand name already exists');
       brand.name = name;
       // the slug default only runs on create, so update it by hand
@@ -67,37 +72,41 @@ const { name, slogan } = body ?? {};
     }
 
     brand.updatedBy = user._id;
-    await brand.save();
+    try {
+      await brand.save();
+    } catch (error) {
+      // Saving failed, so don't leave the new logo unused in S3
+      if (file) await this.S3Service.deleteFile(brand.logo);
+      throw error;
+    }
 
     if (file) await this.S3Service.deleteFile(oldLogo);
     return brand;
   }
 
-  // //=============================== Get All ===============================
-  // async getBrands(page?: number, limit?: number) {
-  //   return await this.brandRepo.paginate({
-  //     page,
-  //     limit,
-  //     search: { deletedAt: { $exists: false } },
-  //     sort: { createdAt: -1 },
-  //   });
-  // }
+  //=============================== Get All ===============================
+  async getBrands({ page, limit }: PaginationDto) {
+    return await this.brandRepo.paginate({
+      page,
+      limit,
+      search: { deletedAt: { $exists: false } },
+      sort: { createdAt: -1 },
+    });
+  }
 
-  // //=============================== Get One ===============================
-  // async getBrand(id: string) {
-  //   return await this.findBrandOrFail(id);
-  // }
+  //=============================== Get One ===============================
+  async getBrand(id: string) {
+    return await this.findBrandOrFail(id);
+  }
 
-
-
-  // //=============================== Delete (soft) ===============================
-  // async deleteBrand(id: string, user: UserDocument) {
-  //   const brand = await this.findBrandOrFail(id);
-  //   brand.deletedAt = new Date();
-  //   brand.deletedBy = user._id;
-  //   await brand.save();
-  //   return { message: 'Brand deleted successfully' };
-  // }
+  //=============================== Delete (soft) ===============================
+  async deleteBrand(id: string, user: UserDocument) {
+    const brand = await this.findBrandOrFail(id);
+    brand.deletedAt = new Date();
+    brand.deletedBy = user._id;
+    await brand.save();
+    return { message: 'Brand deleted successfully' };
+  }
 
   //=============================== Helpers ===============================
   private async findBrandOrFail(id: string) {

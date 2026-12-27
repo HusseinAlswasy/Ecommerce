@@ -1,5 +1,5 @@
 import { MongooseModule, Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import slugify from 'slugify';
 import { IUser } from './user_model.js';
 
@@ -13,7 +13,6 @@ export class Category {
     minlength: 3,
     maxlength: 30,
     trim: true,
-    unique: true,
   })
   name: string;
   @Prop({
@@ -23,7 +22,7 @@ export class Category {
     },
   })
   slug: string;
-  @Prop({ type: [Types.ObjectId], ref: 'Brand' })
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'Brand' })
   brands: Types.ObjectId[];
 
   @Prop({ type: String, required: true })
@@ -42,6 +41,13 @@ export class Category {
 }
 
 export const CategorySchema = SchemaFactory.createForClass(Category); // to build the schema for the ICategory class
+
+// The name is unique among documents that are not deleted, so a deleted name can be used again
+CategorySchema.index(
+  { name: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } },
+);
+
 export type CategoryDocument = HydratedDocument<Category>; // to define the type for the document returned by Mongoose
 export const CategoryModel = MongooseModule.forFeature([
   // to register the schema with Mongoose

@@ -93,19 +93,34 @@ Base URL: `http://localhost:3000/api/v1`
 
 | Method | Endpoint       | Auth        | Description                                       |
 | ------ | -------------- | ----------- | ------------------------------------------------- |
-| POST   | `/auth/signup` | Public      | Register a new user (validated DTO)               |
-| POST   | `/auth/signIn` | Public      | Log in and receive a JWT access token (1 h)       |
+| POST   | `/auth/signup` | Public      | Register a new user and email a confirmation code |
+| POST   | `/auth/confirm-email` | Public | Confirm the email: `email`, `otp`              |
+| POST   | `/auth/resend-otp` | Public  | Send another confirmation code: `email`           |
+| POST   | `/auth/signIn` | Public      | Receive an access token (1 h) and a refresh token (7 d) |
+| POST   | `/auth/refresh-token` | Public | New access token: `refresh_Token`               |
+| POST   | `/auth/logout` | 🔒 Bearer   | Cancel both tokens of this login                  |
+| POST   | `/auth/forgot-password` | Public | Email a reset code: `email`                   |
+| POST   | `/auth/reset-password` | Public | `email`, `otp`, `password`, `cPassword`        |
+| PATCH  | `/auth/password` | 🔒 Bearer | `oldPassword`, `password`, `cPassword`            |
+| PATCH  | `/auth/user`   | 🔒 Bearer   | Update `fName`, `lName`, `age`, `phone`, `avatar` (file, 5 MB) |
 | GET    | `/auth/user`   | 🔒 Bearer   | Get the currently authenticated user              |
 | POST   | `/brands`      | 🔒 Admin    | Create a brand with a logo (`multipart/form-data`) |
+| GET    | `/brands`, `/categories`, `/products` | Public | List: `?page=1&limit=10`       |
+| GET    | `/brands/:id`, `/categories/:id`, `/products/:id` | Public | Get one            |
+| POST   | `/categories`, `/products` | 🔒 Admin | Create, with a `logo` file           |
+| PATCH  | `/brands/:id`, `/categories/:id`, `/products/:id` | 🔒 Admin | Update           |
+| DELETE | `/brands/:id`, `/categories/:id`, `/products/:id` | 🔒 Admin | Soft delete      |
 
 ### Error responses
 
 | Status | When                                                            |
 | ------ | --------------------------------------------------------------- |
 | 400    | Missing token, invalid body, missing logo or non-image upload   |
-| 401    | Invalid or expired token                                        |
-| 403    | Logged in, but the user's role is not allowed on the route      |
-| 409    | A brand with the same name already exists                       |
+| 401    | Invalid or expired token, or wrong email / password             |
+| 403    | Email not confirmed, or the user's role is not allowed          |
+| 409    | The email or brand name already exists                          |
+| 413    | Avatar larger than 5 MB                                         |
+| 429    | Too many sign-in attempts or codes                              |
 
 <details>
 <summary><b>Example: sign up</b></summary>
@@ -140,7 +155,7 @@ Content-Type: application/json
 Response:
 
 ```json
-{ "access_Token": { "Token": "<jwt>" } }
+{ "access_Token": { "Token": "<jwt>" }, "refresh_Token": { "Token": "<jwt>" } }
 ```
 
 Send the token on protected routes:
@@ -201,6 +216,9 @@ PORT=3000
 DB_URL=mongodb://localhost:27017/ecommerce
 REDIS_URL=redis://localhost:6379
 SECRET_KEY=your_jwt_secret
+JWT_REFRESH_SECRET=another_jwt_secret
+EMAIL_ADDRESS=you@gmail.com
+EMAIL_PASSWORD=gmail_app_password
 ENCRYPTION_KEY=64_hex_characters_for_aes_256
 
 # AWS S3 (file uploads)
@@ -236,9 +254,9 @@ npm run format        # prettier
 - [x] Role-based authorization: `AuthorizationGuard`, `@Roles()`, `@Auth()`
 - [x] File uploads with Multer and AWS S3
 - [x] Brands: create with logo upload (admin)
-- [ ] Brands: list, get, update and soft delete
-- [ ] Refresh tokens
-- [ ] Products and categories
+- [x] Brands: list, get, update and soft delete
+- [x] Refresh tokens, logout, email confirmation and password reset
+- [x] Products and categories
 - [ ] Cart and orders
 - [ ] Payments
 - [ ] Swagger / OpenAPI docs

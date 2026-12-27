@@ -11,7 +11,6 @@ export class Brand {
     minlength: 3,
     maxlength: 30,
     trim: true,
-    unique: true,
   })
   name: string;
   @Prop({
@@ -46,6 +45,13 @@ export class Brand {
 }
 
 export const BrandSchema = SchemaFactory.createForClass(Brand); // to build the schema for the IBrand class
+
+// The name is unique among documents that are not deleted, so a deleted name can be used again
+BrandSchema.index(
+  { name: 1 },
+  { unique: true, partialFilterExpression: { deletedAt: null } },
+);
+
 export type BrandDocument = HydratedDocument<Brand>; // to define the type for the document returned by Mongoose
 export const BrandModel = MongooseModule.forFeature([
   // to register the schema with Mongoose

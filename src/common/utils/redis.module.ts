@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { createClient } from 'redis';
+import { RedisService } from '../services/redis.service.js';
 
 @Global()
 @Module({
@@ -16,6 +17,8 @@ import { createClient } from 'redis';
 
         const redis = createClient({
           url,
+          // Fail at once while Redis is down, instead of leaving requests waiting
+          disableOfflineQueue: true,
         });
 
         // Register the listener before connect; node-redis emits errors while
@@ -36,7 +39,8 @@ import { createClient } from 'redis';
         return redis;
       },
     },
+    RedisService,
   ],
-  exports: ['REDIS_CLIENT'],
+  exports: ['REDIS_CLIENT', RedisService],
 })
 export class redisModule {}

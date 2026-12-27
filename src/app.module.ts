@@ -6,9 +6,10 @@ import { brandModule } from './modules/brands/brand.module.js';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
 import { ConfigModule } from '@nestjs/config';
+import { MailModule, SmtpTransport } from '@nestjs/mail';
 import { SecurityService } from './security/security.services.js';
-import { createClient } from 'redis';
 import { CategoryModule } from './modules/category/category.module.js';
+import { ProductModule } from './modules/product/product.module.js';
 
 @Module({
   imports: [
@@ -30,9 +31,24 @@ import { CategoryModule } from './modules/category/category.module.js';
         return connection;
       },
     }),
+    MailModule.forRootAsync({
+      useFactory: () => ({
+        // Gmail needs an App Password in EMAIL_PASSWORD, not the account password
+        transport: new SmtpTransport({
+          host: 'smtp.gmail.com',
+          port: 465,
+          auth: {
+            user: process.env.EMAIL_ADDRESS!,
+            pass: process.env.EMAIL_PASSWORD!,
+          },
+        }),
+        from: { name: 'Ecommerce', address: process.env.EMAIL_ADDRESS! },
+      }),
+    }),
     userModule,
     brandModule,
     CategoryModule,
+    ProductModule,
   ],
   controllers: [AppController],
   providers: [
