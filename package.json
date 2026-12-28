@@ -67,5 +67,11 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "@nestjs/mau": {
+      "tmp": "^0.2.7",
+      "undici": "^6.29.2"
+    }
   }
 }

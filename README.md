@@ -18,35 +18,34 @@
 
 ## 📌 Overview
 
-This project is the foundation for an e-commerce platform. The focus so far is on a clean, layered architecture that new features (products, cart, orders) can plug into without rewriting the core:
+The backend of an online store: accounts, brands, categories and products. Cart, orders and payments come next.
 
-- **Authentication** with JWT: `AuthenticationGuard` verifies the token and loads the user
-- **Role-based authorization**: `AuthorizationGuard` + `@Roles()`, combined in a single `@Auth()` decorator
-- **Brands**: admins create brands with a logo uploaded to AWS S3; slugs are generated automatically
-- **File uploads** with Multer (memory or disk storage, MIME-type filtering) and an `S3Service` for upload, download links and deletes
-- **Repository pattern**: a generic `BaseRepository` on top of Mongoose models, with pagination
-- **Cross-cutting concerns** kept in `common/`: guards, interceptors, pipes, decorators and middleware
-- **Security service**: bcrypt password hashing and AES-256-GCM encryption for sensitive data
-- **Redis service**: key/value with TTL, counters and OTP rate-limit keys, injected as a global module
+- **Accounts**: sign up with email confirmation, sign in, password reset by emailed code, profile with avatar
+- **Tokens**: 1-hour access token and 7-day refresh token. Logging out cancels both, and changing the password cancels every older token
+- **Abuse protection**: limits on sign-in attempts, code guesses and emails sent
+- **Roles**: `@Auth({ roles })` protects a route in one line
+- **Catalog**: create, list, get, update and soft delete for brands, categories and products, with pagination and automatic slugs
+- **Discounts**: `price` keeps the original price, and responses add the calculated `finalPrice`
+- **Image uploads** to AWS S3, limited to JPEG and PNG
 
 ## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
-    C[Client] -->|/api/v1| M[Logger middleware]
-    M --> G[AuthenticationGuard<br/>JWT → req.user]
-    G --> AZ[AuthorizationGuard<br/>@Roles]
+    C[Client] -->|/api/v1| G[AuthenticationGuard<br/>JWT → req.user]
+    G --> AZ[AuthorizationGuard<br/>roles]
     AZ --> F[Multer<br/>file upload]
     F --> P[ValidationPipe<br/>DTOs]
     P --> CT[Controller]
     CT --> S[Service]
     S --> R[Repository]
     R --> DB[(MongoDB)]
-    S --> RD[(Redis)]
-    S --> S3[(AWS S3)]
-    S --> SEC[SecurityService<br/>bcrypt · AES-256-GCM]
-    CT -.-> I[Logging / Transform<br/>interceptors]
+    S --> RD[(Redis<br/>codes · limits · logouts)]
+    S --> S3[(AWS S3<br/>images)]
+    S --> ML[Gmail SMTP<br/>codes]
 ```
+
+Public routes skip the guards, and routes without a file skip Multer.
 
 ### Protecting a route
 
@@ -60,67 +59,88 @@ getUser(@User() user: UserDocument) {}
 createBrand() {}
 ```
 
-`@Auth()` stores the allowed roles with `@Roles()` and applies `AuthenticationGuard` then `AuthorizationGuard`. With no roles, any authenticated user is allowed.
+With no roles, any signed-in user is allowed.
 
 ## 📁 Project Structure
 
 ```text
 src/
-├── main.ts                     # bootstrap: global prefix /api/v1, ValidationPipe, logging interceptor
-├── app.module.ts               # Config, Mongoose connection, feature modules
+├── main.ts                # /api/v1 prefix, ValidationPipe, logging interceptor
+├── app.module.ts          # config, MongoDB, mail and feature modules
 ├── modules/
-│   ├── user/                   # auth controller, service, module
-│   ├── brands/                 # brand controller, service, module
-│   └── dto/                    # class-validator DTOs (user, brand)
+│   ├── user/              # /auth routes
+│   ├── brands/
+│   ├── category/
+│   ├── product/
+│   └── dto/               # request validation (class-validator)
 ├── DB/
-│   ├── models/                 # Mongoose schemas (User + roles, Brand)
-│   └── repositories/           # BaseRepository<T> + User / Brand repositories
+│   ├── models/            # Mongoose schemas
+│   └── repositories/      # generic base repository + one per model
 ├── common/
-│   ├── guards/                 # AuthenticationGuard (JWT), AuthorizationGuard (roles)
-│   ├── interceptor/            # LoggingInterceptor (timing), TransformInterceptor (response shape)
-│   ├── middleware/             # request logger, auth middleware
-│   ├── pipes/                  # MatchPassword custom validator
-│   ├── enum/                   # Role, Gender and Multer (storage / MIME types) enums
-│   ├── decorator/              # @Auth(), @Roles(), @User()
-│   ├── services/               # RedisService, TokenService, S3Service
-│   └── utils/                  # global Redis module, Multer config
-└── security/                   # SecurityService: hashing + encryption
+│   ├── decorator/         # @Auth(), @Roles(), @User()
+│   ├── guards/            # authentication and authorization
+│   ├── services/          # tokens, one-time codes, Redis, S3
+│   ├── interceptor/  middleware/  pipes/  enum/
+│   └── utils/             # Redis module, Multer config
+└── security/              # bcrypt hashing, AES-256-GCM encryption
 ```
 
 ## 🔌 API Endpoints
 
 Base URL: `http://localhost:3000/api/v1`
 
-| Method | Endpoint       | Auth        | Description                                       |
-| ------ | -------------- | ----------- | ------------------------------------------------- |
-| POST   | `/auth/signup` | Public      | Register a new user and email a confirmation code |
-| POST   | `/auth/confirm-email` | Public | Confirm the email: `email`, `otp`              |
-| POST   | `/auth/resend-otp` | Public  | Send another confirmation code: `email`           |
-| POST   | `/auth/signIn` | Public      | Receive an access token (1 h) and a refresh token (7 d) |
-| POST   | `/auth/refresh-token` | Public | New access token: `refresh_Token`               |
-| POST   | `/auth/logout` | 🔒 Bearer   | Cancel both tokens of this login                  |
-| POST   | `/auth/forgot-password` | Public | Email a reset code: `email`                   |
-| POST   | `/auth/reset-password` | Public | `email`, `otp`, `password`, `cPassword`        |
-| PATCH  | `/auth/password` | 🔒 Bearer | `oldPassword`, `password`, `cPassword`            |
-| PATCH  | `/auth/user`   | 🔒 Bearer   | Update `fName`, `lName`, `age`, `phone`, `avatar` (file, 5 MB) |
-| GET    | `/auth/user`   | 🔒 Bearer   | Get the currently authenticated user              |
-| POST   | `/brands`      | 🔒 Admin    | Create a brand with a logo (`multipart/form-data`) |
-| GET    | `/brands`, `/categories`, `/products` | Public | List: `?page=1&limit=10`       |
-| GET    | `/brands/:id`, `/categories/:id`, `/products/:id` | Public | Get one            |
-| POST   | `/categories`, `/products` | 🔒 Admin | Create, with a `logo` file           |
-| PATCH  | `/brands/:id`, `/categories/:id`, `/products/:id` | 🔒 Admin | Update           |
-| DELETE | `/brands/:id`, `/categories/:id`, `/products/:id` | 🔒 Admin | Soft delete      |
+Send JSON, except where a file is uploaded: those routes take `multipart/form-data`.
+
+### Auth
+
+| Method | Endpoint | Access | Body |
+| ------ | -------- | ------ | ---- |
+| POST | `/auth/signup` | Public | `fName`, `lName`, `email`, `password`, `cPassword`, `age`, `phone` (optional) |
+| POST | `/auth/confirm-email` | Public | `email`, `otp` |
+| POST | `/auth/resend-otp` | Public | `email` |
+| POST | `/auth/signIn` | Public | `email`, `password` |
+| POST | `/auth/refresh-token` | Public | `refresh_Token` |
+| POST | `/auth/forgot-password` | Public | `email` |
+| POST | `/auth/reset-password` | Public | `email`, `otp`, `password`, `cPassword` |
+| POST | `/auth/logout` | 🔒 User | none |
+| PATCH | `/auth/password` | 🔒 User | `oldPassword`, `password`, `cPassword` |
+| GET | `/auth/user` | 🔒 User | none |
+| PATCH | `/auth/user` | 🔒 User | any of `fName`, `lName`, `age`, `phone`, `avatar` (file, up to 5 MB) |
+
+Codes have 6 digits, work once and expire after 10 minutes. You can ask for one per minute, up to 5 per hour.
+
+### Brands, categories and products
+
+The three resources share the same routes. Replace `:resource` with `brands`, `categories` or `products`:
+
+| Method | Endpoint | Access | Description |
+| ------ | -------- | ------ | ----------- |
+| GET | `/:resource?page=1&limit=10` | Public | List, newest first (default limit 3, maximum 100) |
+| GET | `/:resource/:id` | Public | Get one |
+| POST | `/:resource` | 🔒 Admin | Create |
+| PATCH | `/:resource/:id` | 🔒 Admin | Update any of the fields |
+| DELETE | `/:resource/:id` | 🔒 Admin | Soft delete; the name can be used again |
+
+Fields for create and update:
+
+| Resource | Fields |
+| -------- | ------ |
+| Brand | `name`, `slogan`, `logo` (file) |
+| Category | `name`, `brand[]` (brand id, repeat for more), `logo` (file) |
+| Product | `name`, `description`, `price`, `stock`, `brandId`, `categoryId`, `logo` (file), `discount` (percentage, optional) |
 
 ### Error responses
 
-| Status | When                                                            |
-| ------ | --------------------------------------------------------------- |
-| 400    | Missing token, invalid body, missing logo or non-image upload   |
-| 401    | Invalid or expired token, or wrong email / password             |
-| 403    | Email not confirmed, or the user's role is not allowed          |
-| 409    | The email or brand name already exists                          |
-| 413    | Avatar larger than 5 MB                                         |
-| 429    | Too many sign-in attempts or codes                              |
+| Status | When |
+| ------ | ---- |
+| 400 | Invalid body or id, missing logo, file is not an image, wrong or expired code, no token sent |
+| 401 | Wrong email or password, or the token is invalid, expired or cancelled |
+| 403 | Email not confirmed, or the role is not allowed |
+| 404 | Item not found or deleted |
+| 409 | The email or name already exists |
+| 413 | Avatar larger than 5 MB |
+| 429 | Too many sign-in attempts or codes |
+| 503 | Redis is not available |
 
 <details>
 <summary><b>Example: sign up</b></summary>
@@ -140,10 +160,19 @@ Content-Type: application/json
 }
 ```
 
+Then confirm the account with the code from the email:
+
+```http
+POST /api/v1/auth/confirm-email
+Content-Type: application/json
+
+{ "email": "hussein@example.com", "otp": "123456" }
+```
+
 </details>
 
 <details>
-<summary><b>Example: authenticated request</b></summary>
+<summary><b>Example: sign in and call a protected route</b></summary>
 
 ```http
 POST /api/v1/auth/signIn
@@ -168,38 +197,36 @@ Authorization: Bearer <jwt>
 </details>
 
 <details>
-<summary><b>Example: create a brand (admin)</b></summary>
-
-`multipart/form-data` fields:
-
-| Field    | Type | Rules                     |
-| -------- | ---- | ------------------------- |
-| `name`   | text | required, 3–30 characters, unique |
-| `slogan` | text | required, at least 3 characters |
-| `logo`   | file | required, `jpeg` / `jpg` / `png` |
+<summary><b>Example: create a product (admin)</b></summary>
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/brands \
+curl -X POST http://localhost:3000/api/v1/products \
   -H "Authorization: Bearer <admin_jwt>" \
-  -F "name=Nike" \
-  -F "slogan=Just do it" \
-  -F "logo=@./nike.png"
+  -F "name=Air Max" \
+  -F "description=Running shoes" \
+  -F "price=1000" \
+  -F "discount=20" \
+  -F "stock=5" \
+  -F "brandId=<brand_id>" \
+  -F "categoryId=<category_id>" \
+  -F "logo=@./air-max.png"
 ```
 
-The logo is stored in S3 under `brands/`, and the response contains the saved brand, including its generated `slug` (`nike`) and `createdBy`.
-
-> New users get the `user` role. To test admin routes, set a user's `role` to `admin` in the database.
+The response includes `"slug": "air-max"`, `"price": 1000` and `"finalPrice": 800`.
 
 </details>
+
+> New users get the `user` role. To use the admin routes, set a user's `role` to `admin` in the database.
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 22.12+
 - MongoDB
 - Redis
-- An AWS S3 bucket (for brand logos)
+- An AWS S3 bucket, for images
+- A Gmail account with an [App Password](https://support.google.com/accounts/answer/185833), for emailed codes
 
 ### Setup
 
@@ -215,20 +242,26 @@ Create a `.env` file in the project root:
 PORT=3000
 DB_URL=mongodb://localhost:27017/ecommerce
 REDIS_URL=redis://localhost:6379
-SECRET_KEY=your_jwt_secret
-JWT_REFRESH_SECRET=another_jwt_secret
+
+# Three different random keys, see below
+SECRET_KEY=
+JWT_REFRESH_SECRET=
+ENCRYPTION_KEY=
+
 EMAIL_ADDRESS=you@gmail.com
 EMAIL_PASSWORD=gmail_app_password
-ENCRYPTION_KEY=64_hex_characters_for_aes_256
 
-# AWS S3 (file uploads)
 AWS_REGION=your_region
 AWS_ACCESS_KEY=your_access_key
 AWS_SECRET_ACCESS_KEY=your_secret_key
 AWS_BUCKET_NAME=your_bucket
 ```
 
-> If port 3000 is already used by another app, change `PORT`.
+Generate each key with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
 ### Run
 
@@ -249,14 +282,11 @@ npm run format        # prettier
 
 ## 🗺️ Roadmap
 
-- [x] Auth module: sign up, sign in, JWT guard
-- [x] Repository pattern and shared infrastructure (Redis, security, interceptors)
-- [x] Role-based authorization: `AuthorizationGuard`, `@Roles()`, `@Auth()`
-- [x] File uploads with Multer and AWS S3
-- [x] Brands: create with logo upload (admin)
-- [x] Brands: list, get, update and soft delete
-- [x] Refresh tokens, logout, email confirmation and password reset
-- [x] Products and categories
+- [x] Accounts: email confirmation, password reset, refresh tokens, logout, profile
+- [x] Roles and protected routes
+- [x] Brands, categories and products
+- [x] Image uploads to AWS S3
+- [ ] Product gallery, search and filters
 - [ ] Cart and orders
 - [ ] Payments
 - [ ] Swagger / OpenAPI docs
