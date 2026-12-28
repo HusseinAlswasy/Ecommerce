@@ -1,6 +1,12 @@
 import { createClient,type RedisClientType } from "redis";
 import { Types } from "mongoose";
-import { Inject, Injectable } from "@nestjs/common";
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 
 @Injectable()
 export class RedisService {
@@ -125,6 +131,37 @@ export class RedisService {
       return await this.redis_client.incr(value);
     } catch (error) {
       console.log(error, `\nRedis incr Failed`);
+    }
+  }
+
+  // Counts a call and throws 429 after `max` calls in `ttl` seconds.
+  // It counts before the work starts, so parallel requests can't slip past the limit.
+  async limit({
+    key,
+    max,
+    ttl,
+    message,
+  }: {
+    key: string;
+    max: number;
+    ttl: number;
+    message: string;
+  }) {
+    let count: number;
+    try {
+      // multi: the key can never exist without an expiry
+      const [, result] = await this.redis_client
+        .multi()
+        .set(key, "0", { EX: ttl, NX: true })
+        .incr(key)
+        .exec();
+      count = Number(result);
+    } catch (error) {
+      console.log(error, `\nRedis limit Failed`);
+      throw new ServiceUnavailableException("Service unavailable, try again later");
+    }
+    if (count > max) {
+      throw new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
     }
   }
 

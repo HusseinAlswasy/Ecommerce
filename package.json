@@ -29,6 +29,8 @@
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
     "@nestjs/jwt": "^12.0.5",
+    "@nestjs/mail": "^1.0.1",
+    "@nestjs/mapped-types": "^12.0.1",
     "@nestjs/mongoose": "^12.0.1",
     "@nestjs/observe": "^0.3.0",
     "@nestjs/platform-express": "^12.0.1",
@@ -65,5 +67,11 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "@nestjs/mau": {
+      "tmp": "^0.2.7",
+      "undici": "^6.29.2"
+    }
   }
 }

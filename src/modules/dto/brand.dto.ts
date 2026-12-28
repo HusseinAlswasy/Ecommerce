@@ -1,4 +1,12 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { PartialType } from '@nestjs/mapped-types';
+
 
 export class CreateBrandDto {
   @IsString()
@@ -13,15 +21,6 @@ export class CreateBrandDto {
   slogan: string;
 }
 
-export class UpdateBrandDto {
-  @IsOptional()
-  @IsString()
-  @MinLength(3)
-  @MaxLength(30)
-  name?: string;
+// Every field is optional on update, but an empty body {} is rejected
 
-  @IsOptional()
-  @IsString()
-  @MinLength(3)
-  slogan?: string;
-}
+export class UpdateBrandDto extends PartialType(CreateBrandDto) {}

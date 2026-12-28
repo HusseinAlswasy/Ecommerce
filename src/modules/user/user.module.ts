@@ -4,7 +4,7 @@ import { userController } from './user.controller.js';
 import { UserModel } from '../../DB/models/user_model.js';
 import { userRepository } from '../../DB/repositories/user.repository.js';
 import { SecurityService } from '../../security/security.services.js';
-import { RedisService } from '../../common/services/redis.service.js';
+import { OtpService } from '../../common/services/otp.service.js';
 import { redisModule } from '../../common/utils/redis.module.js';
 import { Authentication } from '../../common/middleware/authentication.js';
 import { TokenService } from '../../common/services/token.services.js';
@@ -34,7 +34,7 @@ import { s3Service } from '../../common/services/s3.service.js';
     userService,
     userRepository,
     SecurityService,
-    RedisService,
+    OtpService,
     TokenService,
     JwtService,
     s3Service
