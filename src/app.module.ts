@@ -10,6 +10,7 @@ import { MailModule, SmtpTransport } from '@nestjs/mail';
 import { SecurityService } from './security/security.services.js';
 import { CategoryModule } from './modules/category/category.module.js';
 import { ProductModule } from './modules/product/product.module.js';
+import { CartModule } from './modules/cart/cart.module.js';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { ProductModule } from './modules/product/product.module.js';
     brandModule,
     CategoryModule,
     ProductModule,
+    CartModule,
   ],
   controllers: [AppController],
   providers: [
